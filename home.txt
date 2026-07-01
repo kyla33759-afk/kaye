@@ -1,0 +1,83 @@
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "../components/Button";
+import { Heart, Sparkles, Star } from "lucide-react";
+import styles from "./_index.module.css";
+
+export default function Home() {
+  const [timeTogether, setTimeTogether] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+
+  useEffect(() => {
+    // 1 Juli 2024, assumed midnight WIB
+    const startDate = new Date("2024-07-01T00:00:00+07:00");
+    
+    const updateCounter = () => {
+      const now = new Date();
+      const diffTime = now.getTime() - startDate.getTime();
+      
+      if (diffTime < 0) return;
+      
+      const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diffTime / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diffTime / 1000 / 60) % 60);
+      const seconds = Math.floor((diffTime / 1000) % 60);
+      
+      setTimeTogether({ days, hours, minutes, seconds });
+    };
+    
+    updateCounter();
+    const interval = setInterval(updateCounter, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.scrapbookFrame}>
+        <div className={styles.tapeTop}></div>
+        
+        <div className={styles.decorations}>
+          <Heart className={styles.decorHeart1} fill="currentColor" />
+          <Heart className={styles.decorHeart2} fill="currentColor" />
+          <Star className={styles.decorStar1} fill="currentColor" />
+          <Sparkles className={styles.decorSparkles} />
+        </div>
+
+        <div className={styles.content}>
+          <h1 className={styles.title}>Maypa & Fakhri</h1>
+          
+          <div className={styles.dateStamp}>
+            1 Juli 2024
+          </div>
+
+          <div className={styles.counterBox}>
+            <p className={styles.counterLabel}>Kita sudah bersama selama</p>
+            <div className={styles.counterNumbers}>
+              <div className={styles.counterUnit}>
+                <span className={styles.number}>{timeTogether.days}</span>
+                <span className={styles.unit}>Hari</span>
+              </div>
+              <div className={styles.counterUnit}>
+                <span className={styles.number}>{timeTogether.hours}</span>
+                <span className={styles.unit}>Jam</span>
+              </div>
+              <div className={styles.counterUnit}>
+                <span className={styles.number}>{timeTogether.minutes}</span>
+                <span className={styles.unit}>Menit</span>
+              </div>
+              <div className={styles.counterUnit}>
+                <span className={styles.number}>{timeTogether.seconds}</span>
+                <span className={styles.unit}>Detik</span>
+              </div>
+            </div>
+          </div>
+
+          <Button asChild size="lg" className={styles.enterBtn}>
+            <Link to="/kenangan-kita">
+              Buka Kenangan Kita <Heart size={18} fill="currentColor" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

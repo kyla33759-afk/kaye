@@ -1,0 +1,266 @@
+import React, { useState } from "react";
+import { usePhotoStories } from "../helpers/usePhotoStories";
+import { uploadFileToStorage } from "../helpers/uploadFile";
+import { schema as photoStorySchema } from "../endpoints/photo-stories/save_POST.schema";
+import { Form, FormItem, FormLabel, FormControl, FormMessage, useForm } from "../components/Form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../components/Dialog";
+import { Button } from "../components/Button";
+import { Input } from "../components/Input";
+import { Textarea } from "../components/Textarea";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/Popover";
+import { Calendar } from "../components/Calendar";
+import { Skeleton } from "../components/Skeleton";
+import { Plus, Trash2, Pencil, CalendarIcon } from "lucide-react";
+import { toast } from "sonner";
+import * as z from "zod";
+import styles from "./album-foto.module.css";
+
+function AddPhotoStoryForm({ onSuccess }: { onSuccess: () => void }) {
+  const { saveStory } = usePhotoStories();
+  const [isUploading, setIsUploading] = useState(false);
+  
+  const form = useForm({
+    schema: photoStorySchema,
+    defaultValues: { photoUrl: "", title: "", story: "", eventDate: new Date().toISOString() },
+  });
+
+  const onSubmit = async (values: z.infer<typeof photoStorySchema>) => {
+    try {
+      await saveStory.mutateAsync(values);
+      toast.success("Cerita foto berhasil ditambahkan! 📸");
+      onSuccess();
+    } catch (err) {
+      toast.error("Gagal menyimpan cerita foto.");
+    }
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className={styles.form}>
+        <FormItem name="photoUrl">
+          <FormLabel>Foto (Wajib)</FormLabel>
+          <FormControl>
+            {form.values.photoUrl ? (
+              <div className={styles.photoPreview}>
+                <img src={form.values.photoUrl} alt="Preview" />
+                <Button type="button" variant="secondary" size="sm" onClick={() => form.setValues(p => ({...p, photoUrl: ""}))}>Ganti Foto</Button>
+              </div>
+            ) : (
+              <label className={styles.uploadBox}>
+                <input type="file" accept="image/*" onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setIsUploading(true);
+                  try {
+                    const url = await uploadFileToStorage(file);
+                    form.setValues(p => ({...p, photoUrl: url}));
+                  } catch(err) {
+                    toast.error("Gagal mengunggah foto");
+                  } finally {
+                    setIsUploading(false);
+                  }
+                }} disabled={isUploading} />
+                {isUploading ? "Mengunggah..." : "Pilih Foto"}
+              </label>
+            )}
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+        <FormItem name="title">
+          <FormLabel>Judul Momen</FormLabel>
+          <FormControl><Input placeholder="Piknik di taman..." value={form.values.title} onChange={e => form.setValues(p => ({...p, title: e.target.value}))} /></FormControl>
+          <FormMessage />
+        </FormItem>
+        <FormItem name="eventDate">
+          <FormLabel>Tanggal</FormLabel>
+          <FormControl>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className={styles.dateBtn}>
+                  <CalendarIcon size={16} />
+                  {form.values.eventDate ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(form.values.eventDate)) : "Pilih Tanggal"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent removeBackgroundAndPadding>
+                <Calendar 
+                  mode="single"
+                  selected={form.values.eventDate ? new Date(form.values.eventDate) : undefined}
+                  onSelect={d => {
+                    if (d) form.setValues(p => ({...p, eventDate: d.toISOString()}));
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+        <FormItem name="story">
+          <FormLabel>Cerita Di Balik Foto</FormLabel>
+          <FormControl><Textarea placeholder="Ternyata pas difoto ini kita lagi..." value={form.values.story} onChange={e => form.setValues(p => ({...p, story: e.target.value}))} /></FormControl>
+          <FormMessage />
+        </FormItem>
+        <div className={styles.formActions}>
+          <Button type="submit" disabled={isUploading || !form.values.photoUrl}>Simpan Cerita</Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+function EditPhotoStoryForm({ story, onSuccess }: { story: any, onSuccess: () => void }) {
+  const { saveStory } = usePhotoStories();
+  const form = useForm({
+    schema: photoStorySchema,
+    defaultValues: { id: story.id, photoUrl: story.photoUrl, title: story.title, story: story.story, eventDate: story.eventDate },
+  });
+
+  const onSubmit = async (values: z.infer<typeof photoStorySchema>) => {
+    try {
+      await saveStory.mutateAsync(values);
+      toast.success("Cerita foto berhasil diperbarui! ✨");
+      onSuccess();
+    } catch (err) {
+      toast.error("Gagal memperbarui cerita foto.");
+    }
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className={styles.form}>
+        <div className={styles.photoPreviewEdit}>
+          <img src={story.photoUrl} alt="Preview" />
+        </div>
+        <FormItem name="title">
+          <FormLabel>Judul Momen</FormLabel>
+          <FormControl><Input placeholder="Piknik di taman..." value={form.values.title} onChange={e => form.setValues(p => ({...p, title: e.target.value}))} /></FormControl>
+          <FormMessage />
+        </FormItem>
+        <FormItem name="eventDate">
+          <FormLabel>Tanggal</FormLabel>
+          <FormControl>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className={styles.dateBtn}>
+                  <CalendarIcon size={16} />
+                  {form.values.eventDate ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(form.values.eventDate)) : "Pilih Tanggal"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent removeBackgroundAndPadding>
+                <Calendar 
+                  mode="single"
+                  selected={form.values.eventDate ? new Date(form.values.eventDate) : undefined}
+                  onSelect={d => {
+                    if (d) form.setValues(p => ({...p, eventDate: d.toISOString()}));
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+        <FormItem name="story">
+          <FormLabel>Cerita Di Balik Foto</FormLabel>
+          <FormControl><Textarea placeholder="Ternyata pas difoto ini kita lagi..." value={form.values.story} onChange={e => form.setValues(p => ({...p, story: e.target.value}))} /></FormControl>
+          <FormMessage />
+        </FormItem>
+        <div className={styles.formActions}>
+          <Button type="submit">Perbarui Cerita</Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+export default function AlbumFoto() {
+  const { stories, isLoading, deleteStory } = usePhotoStories();
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingStory, setEditingStory] = useState<any>(null);
+  const [viewingStory, setViewingStory] = useState<any>(null);
+
+  if (isLoading) {
+    return <div className={styles.container}><Skeleton className={styles.skeleton} /></div>;
+  }
+
+  const sortedStories = [...(stories || [])].sort((a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime());
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.header}>
+        <Button onClick={() => setIsAddOpen(true)}><Plus size={16} /> Tambah Kenangan Baru ✨</Button>
+      </div>
+
+      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+        <DialogContent className={styles.dialogScrollable}>
+          <DialogHeader>
+            <DialogTitle>Momen Baru</DialogTitle>
+          </DialogHeader>
+          <AddPhotoStoryForm onSuccess={() => setIsAddOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingStory} onOpenChange={(open) => !open && setEditingStory(null)}>
+        <DialogContent className={styles.dialogScrollable}>
+          <DialogHeader>
+            <DialogTitle>Edit Cerita</DialogTitle>
+          </DialogHeader>
+          {editingStory && <EditPhotoStoryForm story={editingStory} onSuccess={() => setEditingStory(null)} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!viewingStory} onOpenChange={(open) => !open && setViewingStory(null)}>
+        <DialogContent className={styles.largeDialog}>
+          <div className={styles.largeImageContainer}>
+            <img src={viewingStory?.photoUrl} alt={viewingStory?.title} className={styles.largeImage} />
+          </div>
+          <h2 className={styles.largeTitle}>{viewingStory?.title}</h2>
+          <div className={styles.largeDate}>
+            {viewingStory && new Intl.DateTimeFormat('id-ID', { dateStyle: 'full' }).format(new Date(viewingStory.eventDate))}
+          </div>
+          <p className={styles.largeStory}>{viewingStory?.story}</p>
+        </DialogContent>
+      </Dialog>
+
+      {stories?.length === 0 && (
+        <div className={styles.emptyState}>
+          Belum ada cerita... Mulai tambahkan momen spesial kalian! 💝
+        </div>
+      )}
+
+      <div className={styles.grid}>
+        {sortedStories.map((story, index) => (
+          <div 
+            key={story.id} 
+            className={styles.storyCard}
+            style={{ transform: `rotate(${(index % 2 === 0) ? -1 : 1}deg)` }}
+          >
+            <div className={styles.photoContainer} onClick={() => setViewingStory(story)}>
+              <img src={story.photoUrl} alt={story.title} loading="lazy" />
+            </div>
+            
+            <div className={styles.contentArea}>
+              <div className={styles.titleRow}>
+                <h2 className={styles.title}>{story.title}</h2>
+                <div className={styles.actions}>
+                  <button className={styles.actionBtn} onClick={() => setEditingStory(story)} aria-label="Edit">
+                    <Pencil size={18} />
+                  </button>
+                  <button className={`${styles.actionBtn} ${styles.delete}`} onClick={() => {
+                    if (confirm("Yakin ingin menghapus cerita ini?")) deleteStory.mutate({ id: story.id });
+                  }} aria-label="Delete">
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              </div>
+              <div className={styles.date}>
+                {new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(story.eventDate))}
+              </div>
+              <div className={styles.storyTextWrapper}>
+                <p className={styles.storyText}>{story.story}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

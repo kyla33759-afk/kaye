@@ -1,0 +1,108 @@
+import React, { useState } from "react";
+import { useLoveLetter } from "../helpers/useLoveLetter";
+import { schema as loveLetterSchema } from "../endpoints/love-letter/save_POST.schema";
+import { Form, FormItem, FormControl, FormMessage, useForm } from "../components/Form";
+import { Textarea } from "../components/Textarea";
+import { Button } from "../components/Button";
+import { Skeleton } from "../components/Skeleton";
+import { Pencil, Heart, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import * as z from "zod";
+import styles from "./surat-cinta.module.css";
+
+function EditLoveLetterForm({ currentContent, onCancel, onSuccess }: { currentContent: string, onCancel: () => void, onSuccess: () => void }) {
+  const { saveLetter } = useLoveLetter();
+  const form = useForm({
+    schema: loveLetterSchema,
+    defaultValues: { content: currentContent || "" },
+  });
+
+  const onSubmit = async (values: z.infer<typeof loveLetterSchema>) => {
+    try {
+      await saveLetter.mutateAsync(values);
+      toast.success("Surat cinta berhasil disimpan! 💌");
+      onSuccess();
+    } catch (err) {
+      toast.error("Gagal menyimpan surat cinta.");
+    }
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className={styles.editForm}>
+        <FormItem name="content">
+          <FormControl>
+            <Textarea 
+              placeholder="Tulis pesan cintamu di sini..." 
+              value={form.values.content} 
+              onChange={e => form.setValues(p => ({...p, content: e.target.value}))} 
+              className={styles.letterTextarea}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+        <div className={styles.formActions}>
+          <Button type="button" variant="ghost" onClick={onCancel}>Batal</Button>
+          <Button type="submit">Simpan Surat</Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+export default function SuratCinta() {
+  const { letter, isLoading } = useLoveLetter();
+  const [isEditing, setIsEditing] = useState(false);
+
+  if (isLoading) {
+    return (
+      <div className={styles.container}>
+        <Skeleton className={styles.skeleton} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.envelope}>
+        <div className={styles.waxSeal}>
+          <Heart fill="currentColor" size={24} />
+        </div>
+        
+        <div className={styles.paper}>
+          <div className={styles.decorations}>
+            <Sparkles className={styles.sparkle1} size={28} />
+            <Sparkles className={styles.sparkle2} size={32} />
+          </div>
+
+          {isEditing ? (
+            <EditLoveLetterForm 
+              currentContent={letter} 
+              onCancel={() => setIsEditing(false)} 
+              onSuccess={() => setIsEditing(false)} 
+            />
+          ) : (
+            <div className={styles.readView}>
+              {letter ? (
+                <div className={styles.letterContent}>
+                  {letter.split('\n').map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.emptyState}>
+                  <p>Belum ada surat... Tulis surat cinta pertamamu! 💌</p>
+                </div>
+              )}
+              <div className={styles.actionRow}>
+                <Button onClick={() => setIsEditing(true)} variant="outline">
+                  <Pencil size={16} /> Edit Surat
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
